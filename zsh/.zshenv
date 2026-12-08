@@ -9,7 +9,7 @@ if [[ "$OSTYPE" == "linux"* ]]; then
 fi
 export ZDOTDIR="$HOME/.config/zsh"
 
-# Make Mise tools available before interactive hooks run (e.g. to Herdr plugins).
+# Make Mise tools available before interactive hooks run.
 export PATH="$HOME/.local/share/mise/shims:$PATH"
 export LANG=en_US.UTF-8
 export STARSHIP_CONFIG=~/.config/starship/starship.toml

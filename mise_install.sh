@@ -12,7 +12,6 @@ mise use -g atuin@latest \
   fastfetch@latest \
   fzf@latest \
   go@latest \
-  herdr@latest \
   jless@latest \
   lazygit@latest \
   neovim@latest \

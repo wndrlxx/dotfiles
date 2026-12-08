@@ -23,7 +23,6 @@ stow --ignore='\.DS_Store$' -t ~ bat
 stow --ignore='\.DS_Store$' -t ~ btop
 stow --ignore='\.DS_Store$' -t ~ gh
 stow --ignore='\.DS_Store$' -t ~ git
-stow --ignore='\.DS_Store$' -t ~ herdr
 stow --ignore='\.DS_Store$' -t ~ lazygit
 stow --ignore='\.DS_Store$' -t ~ nvim
 stow --ignore='\.DS_Store$' -t ~ pi
