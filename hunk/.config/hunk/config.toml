@@ -1,0 +1,10 @@
+# Hide hunk metadata rows (@@ ... @@) by default
+hunk_headers = false
+
+# Hide the top menu bar
+menu_bar = false
+sidebar = true
+wrap_lines = true
+
+# Show inline agent notes
+agent_notes = true
