@@ -21,7 +21,7 @@ JAVASCRIPT
   ' <<< "$displays") || return 1
 
   args=()
-  for item in timer date clock; do
+  for item in timer date clock agent_state.working agent_state.waiting agent_state.done agent_state.error; do
     if [ -n "$center_displays" ]; then
       args+=(--set "$item" display="$center_displays" drawing=on)
     else

@@ -72,8 +72,10 @@ while path.exists():
 
         def visible(state):
             last = calls()[-1]
-            index = last.index(f"agent_state.{state}")
-            return last[index + 1] == "drawing=on"
+            return all(
+                last[last.index(name) + 1:last.index(name) + 3] == ["icon.drawing=on", "label.drawing=on"]
+                for name in (f"agent_state.{state}", f"agent_state.{state}.notch")
+            )
 
         try:
             wait_for(lambda: len(calls()) > 0, "Initial idle render missing")

@@ -49,12 +49,22 @@ sketchybar --add item front_app left \
            --set front_app icon.drawing=off script="$PLUGIN_DIR/front_app.sh" \
            --subscribe front_app front_app_switched
 
-# With notch - Left: day and time; Right: active task timer.
+# With notch - Left: day and time; Right: agent status, then active task timer.
 
 sketchybar --add item clock.notch q \
            --set clock.notch drawing=off label.padding_left=7 label.padding_right=0 update_freq=6 script="$PLUGIN_DIR/clock.sh"
 sketchybar --add item date.notch q \
            --set date.notch drawing=off label.padding_left=7 label.padding_right=0 update_freq=600 script="$PLUGIN_DIR/date.sh"
+for state in working waiting done error; do
+  sketchybar --add item "agent_state.$state.notch" e \
+             --set "agent_state.$state.notch" drawing=off icon.drawing=off label.drawing=off \
+                   padding_right=0 label.padding_left=4 label.padding_right=0 \
+                   script="python3 -B \"$PLUGIN_DIR/agent_status.py\" --popup" \
+                   popup.align=left popup.height=22 popup.background.color=0xee20242b \
+                   popup.background.corner_radius=6 popup.background.border_width=1 \
+                   popup.background.border_color=0xff454b55 \
+             --subscribe "agent_state.$state.notch" mouse.entered mouse.exited.global mouse.clicked
+done
 sketchybar --add item timer.notch e \
            --set timer.notch drawing=off icon.drawing=off label.drawing=off
 
@@ -95,11 +105,11 @@ sketchybar --add item network right \
                  script="python3 -B \"$PLUGIN_DIR/network.py\"" \
            --subscribe network system_woke
 
-# Codex, Pi, and Antigravity agent status from Rex.
+# Codex, Pi, and Antigravity agent status from Rex (non-notched displays).
 for state in working waiting done error; do
   sketchybar --add item "agent_state.$state" right \
-             --set "agent_state.$state" drawing=off padding_right=6 \
-                   label.padding_left=4 label.padding_right=0 \
+             --set "agent_state.$state" drawing=off icon.drawing=off label.drawing=off \
+                   padding_right=0 label.padding_left=4 label.padding_right=0 \
                    script="python3 -B \"$PLUGIN_DIR/agent_status.py\" --popup" \
                    popup.align=right popup.height=22 popup.background.color=0xee20242b \
                    popup.background.corner_radius=6 popup.background.border_width=1 \

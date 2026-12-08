@@ -1,7 +1,9 @@
 # Codex, Pi, and Antigravity agent indicators
 
 `agent_status.py` displays Codex, Pi, and Antigravity (`agy`) status from all
-sessions on the local Rex server. The counts appear alongside the AI usage bars.
+sessions on the local Rex server. On non-notched displays the counts appear
+alongside the AI usage bars; on notched displays they appear just right of the
+notch before the task timer.
 
 | Indicator | Rex state |
 | --- | --- |
