@@ -14,7 +14,7 @@ def agent(pane, state, kind="codex", title="Task"):
 
 
 class AgentStatusTests(unittest.TestCase):
-    def test_extra_usage_gap_follows_nearest_visible_status(self):
+    def test_extra_gap_follows_outer_visible_status_for_both_slots(self):
         with patch("agent_status.subprocess.run") as run:
             renderer = Renderer()
             for working, nearest in ((True, "working"), (False, "waiting")):
@@ -24,7 +24,11 @@ class AgentStatusTests(unittest.TestCase):
                 command = run.call_args.args[0]
                 for state in ("working", "waiting", "done"):
                     index = command.index(f"agent_state.{state}")
-                    self.assertEqual(command[index + 2], f"padding_right={10 if state == nearest else 6}")
+                    expected_right = 0 if (state == "working" and not working) else (10 if state == nearest else 6)
+                    self.assertEqual(command[index + 3], f"padding_right={expected_right}")
+                    notch_index = command.index(f"agent_state.{state}.notch")
+                    expected_notch = 0 if (state == "working" and not working) else (10 if state == "done" else 6)
+                    self.assertEqual(command[notch_index + 3], f"padding_right={expected_notch}")
 
     def test_only_supported_agents_and_active_states_are_visible(self):
         data = [agent("p1", "working"), agent("p2", "blocked"), agent("p3", "done"),
@@ -65,10 +69,14 @@ class AgentStatusTests(unittest.TestCase):
             self.assertIn('label=Study "$HOME"', command)
             self.assertIn("label=Pi task", command)
             self.assertIn("popup.agent_state.working", command)
+            self.assertIn("popup.agent_state.working.notch", command)
             renderer.render([agent("p1", "idle"), agent("p2", "idle")])
             command = run.call_args.args[0]
-            self.assertEqual(command.count("drawing=off"), 4)
-            self.assertEqual(command.count("popup.drawing=off"), 4)
+            self.assertEqual(command.count("icon.drawing=off"), 8)
+            self.assertEqual(command.count("label.drawing=off"), 8)
+            self.assertEqual(command.count("popup.drawing=off"), 8)
+            self.assertNotIn("drawing=on", command)
+            self.assertNotIn("drawing=off", command)
 
     def test_unchanged_status_does_not_update_bar_but_reload_does(self):
         with patch("agent_status.subprocess.run") as run:
@@ -86,8 +94,26 @@ class AgentStatusTests(unittest.TestCase):
             self.assertIn("label=Done: 1", run.call_args.args[0])
             renderer.render([agent("p1", "idle")])
             command = run.call_args.args[0]
-            offset = command.index("agent_state.done")
-            self.assertEqual(command[offset + 1], "drawing=off")
+            for name in ("agent_state.done", "agent_state.done.notch"):
+                offset = command.index(name)
+                self.assertEqual(command[offset + 1], "icon.drawing=off")
+                self.assertEqual(command[offset + 2], "label.drawing=off")
+                self.assertEqual(command[offset + 3], "padding_right=0")
+
+    def test_popup_accepts_notch_and_right_items(self):
+        import agent_status
+        for name in ("agent_state.working", "agent_state.working.notch"):
+            with patch("agent_status.subprocess.run") as run, \
+                 patch.dict("os.environ", {"NAME": name, "SENDER": "mouse.entered"}, clear=False), \
+                 patch.object(sys, "argv", ["agent_status.py", "--popup"]):
+                agent_status.main()
+                self.assertEqual(run.call_args.args[0],
+                                 ["sketchybar", "--set", name, "popup.drawing=on"])
+        with patch("agent_status.subprocess.run") as run, \
+             patch.dict("os.environ", {"NAME": "other_item", "SENDER": "mouse.entered"}, clear=False), \
+             patch.object(sys, "argv", ["agent_status.py", "--popup"]):
+            agent_status.main()
+            run.assert_not_called()
 
     def test_format_agent_label_prefers_session_repo_and_agent_over_generic_shell(self):
         self.assertEqual(
@@ -160,13 +186,14 @@ class AgentStatusTests(unittest.TestCase):
             command = run.call_args.args[0]
             self.assertIn("label=build · sketchybar (agy)", command)
             click_args = [arg for arg in command if arg.startswith("click_script=")]
-            self.assertEqual(len(click_args), 1)
-            self.assertIn("--focus", click_args[0])
-            self.assertIn("--session-id session:1", click_args[0])
-            self.assertIn("--block-id block:1", click_args[0])
-            self.assertIn("--window-id window:1", click_args[0])
-            self.assertIn("--client-id client:1", click_args[0])
-            self.assertIn("--popup-item agent_state.working", click_args[0])
+            self.assertEqual(len(click_args), 2)
+            for click_arg, popup_item in zip(click_args, ("agent_state.working", "agent_state.working.notch")):
+                self.assertIn("--focus", click_arg)
+                self.assertIn("--session-id session:1", click_arg)
+                self.assertIn("--block-id block:1", click_arg)
+                self.assertIn("--window-id window:1", click_arg)
+                self.assertIn("--client-id client:1", click_arg)
+                self.assertIn(f"--popup-item {popup_item}", click_arg)
 
     def test_focus_agent_closes_popup_focuses_block_and_activates_rex(self):
         client_ls = json.dumps({

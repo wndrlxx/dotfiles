@@ -25,6 +25,11 @@ STATES = {"working": ("Working", "◌", "0xffe0af68"),
           "done": ("Done", "✓", "0xff7dcfff"),
           "error": ("Error", "!", "0xfff7768e")}
 RENDER_STATES = {"working": "working", "blocked": "waiting", "done": "done", "error": "error"}
+ITEM_NAMES = {
+    name
+    for state in STATES
+    for name in (f"agent_state.{state}", f"agent_state.{state}.notch")
+}
 
 
 def rex_binary(executable):
@@ -202,7 +207,7 @@ def resolve_rex_app_client(binary, session_id=None, preferred_client_id=None):
 
 def focus_agent(rex_executable, session_id, block_id, window_id=None, client_id=None,
                 popup_item=None, sketchybar="sketchybar"):
-    if popup_item in {f"agent_state.{state}" for state in STATES}:
+    if popup_item in ITEM_NAMES:
         subprocess.run([sketchybar, "--set", popup_item, "popup.drawing=off"],
                        check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     if not session_id or not block_id or session_id.startswith("-") or block_id.startswith("-"):
@@ -264,25 +269,30 @@ class Renderer:
         if grouped == self.previous and not force:
             return
         command = [self.executable]
+        # clock_layout.sh owns drawing and display associations for both slots.
         nearest_usage = next((state for state, rows in grouped.items() if rows), None)
+        last_notch = next((state for state in reversed(STATES) if grouped[state]), None)
         for state, (label, icon, color) in STATES.items():
-            name = f"agent_state.{state}"
             rows = grouped[state]
-            command += ["--set", name, f"drawing={'on' if rows else 'off'}",
-                        f"padding_right={10 if state == nearest_usage else 6}",
-                        f"icon={icon}", f"icon.color={color}", f"label={label}: {len(rows)}",
-                        f"label.color={color}"]
-            if not rows:
-                command += ["popup.drawing=off"]
-            command += ["--remove", f"/^{re.escape(name)}\\.row\\./"]
-            for index, (_, title, target) in enumerate(rows):
-                child = f"{name}.row.{index}"
-                command += ["--add", "item", child, f"popup.{name}", "--set", child,
-                            "icon.drawing=off", f"label={title}", "label.color=0xffffffff",
-                            "label.padding_left=10", "label.padding_right=10"]
-                click_script = self._click_script(name, target)
-                if click_script:
-                    command += [f"click_script={click_script}"]
+            visible = "on" if rows else "off"
+            for name, gap_state in ((f"agent_state.{state}", nearest_usage),
+                                    (f"agent_state.{state}.notch", last_notch)):
+                padding_right = (10 if state == gap_state else 6) if rows else 0
+                command += ["--set", name, f"icon.drawing={visible}", f"label.drawing={visible}",
+                            f"padding_right={padding_right}",
+                            f"icon={icon}", f"icon.color={color}", f"label={label}: {len(rows)}",
+                            f"label.color={color}"]
+                if not rows:
+                    command += ["popup.drawing=off"]
+                command += ["--remove", f"/^{re.escape(name)}\\.row\\./"]
+                for index, (_, title, target) in enumerate(rows):
+                    child = f"{name}.row.{index}"
+                    command += ["--add", "item", child, f"popup.{name}", "--set", child,
+                                "icon.drawing=off", f"label={title}", "label.color=0xffffffff",
+                                "label.padding_left=10", "label.padding_right=10"]
+                    click_script = self._click_script(name, target)
+                    if click_script:
+                        command += [f"click_script={click_script}"]
         subprocess.run(command, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         self.previous = grouped
 
@@ -405,7 +415,7 @@ def main():
     args = parser.parse_args()
     if args.popup:
         name = os.environ.get("NAME", "")
-        if name not in {f"agent_state.{state}" for state in STATES}:
+        if name not in ITEM_NAMES:
             return
         sender = os.environ.get("SENDER", "")
         if sender == "mouse.entered":
