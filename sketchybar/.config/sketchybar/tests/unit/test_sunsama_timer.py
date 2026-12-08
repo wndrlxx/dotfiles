@@ -152,10 +152,27 @@ class SunsamaTimerTests(unittest.TestCase):
     def test_removing_controller_stops_api_polling(self):
         watcher = sunsama_timer.TimerWatcher(123)
         with patch.object(watcher, "controller_active", return_value=False), \
+                patch("sunsama_timer.CONTROLLER_RECHECK_DELAY", 0), \
                 patch("sunsama_timer.read_snapshot") as fetch:
             watcher.poll()
         fetch.assert_not_called()
         self.assertTrue(watcher.stopped.is_set())
+
+    def test_transient_controller_query_failure_does_not_stop_watcher(self):
+        watcher = sunsama_timer.TimerWatcher(123)
+        for error in (subprocess.TimeoutExpired("sketchybar", 5), OSError("temporary")):
+            with self.subTest(error=error), \
+                    patch("sunsama_timer.subprocess.run", side_effect=error):
+                self.assertTrue(watcher.controller_active())
+
+    def test_brief_controller_absence_during_reload_does_not_stop_watcher(self):
+        watcher = sunsama_timer.TimerWatcher(123)
+        with patch.object(watcher, "controller_active", side_effect=[False, True]), \
+                patch("sunsama_timer.CONTROLLER_RECHECK_DELAY", 0), \
+                patch("sunsama_timer.read_snapshot", return_value={}) as fetch, \
+                patch.object(watcher.refresh, "wait", side_effect=lambda _: watcher.stop()):
+            watcher.poll()
+        fetch.assert_called_once()
 
     def test_stale_sample_and_stopped_task_hide_timer(self):
         for state, age in ((sunsama_timer.snapshot(response()), 16), ({}, 0)):
