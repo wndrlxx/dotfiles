@@ -8,6 +8,8 @@
   conflictstyle = diff3
 [diff]
   colorMoved = default
+[fetch]
+  prune = true
 
 # Pi writes machine-local state into settings.json; keep the dotfiles copy shareable.
 # Applied via this repo's .gitattributes. https://github.com/earendil-works/pi/issues/10187
