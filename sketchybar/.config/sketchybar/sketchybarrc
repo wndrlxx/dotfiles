@@ -96,7 +96,7 @@ sketchybar --add item network right \
                  script="python3 -B \"$PLUGIN_DIR/network.py\"" \
            --subscribe network system_woke
 
-# Codex, Pi, and Antigravity agent status from Herdr and Rex.
+# Codex, Pi, and Antigravity agent status from Rex.
 for state in working waiting done error; do
   sketchybar --add item "agent_state.$state" right \
              --set "agent_state.$state" drawing=off padding_right=6 \

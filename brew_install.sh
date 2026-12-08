@@ -23,7 +23,6 @@ brew install eza
 brew install ffmpeg
 brew install fzf
 brew install gh
-brew install herdr
 brew install hunk
 brew install imagemagick
 brew install jq

@@ -165,12 +165,9 @@ alias sz="source ~/.config/zsh/.zshrc"
 alias ff="fastfetch"
 alias news="newsboat"
 alias y="yazi"
-alias h="herdr"
 alias a="agy"
 alias c="codex resume"
 alias pu="pi update && pi update --extensions"
-alias hu="brew update && brew upgrade herdr && herdr status"
-alias hr="herdr server stop && herdr"
 alias weather="curl 'https://wttr.in/Richmond,BC,Canada?m&format=4'"
 
 # Editor aliases
