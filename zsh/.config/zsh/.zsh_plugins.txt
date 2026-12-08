@@ -1,4 +1,3 @@
-wfxr/forgit
 MichaelAquilina/zsh-you-should-use
 zsh-users/zsh-autosuggestions
 zdharma-continuum/fast-syntax-highlighting  # Faster than zsh-syntax-highlighting

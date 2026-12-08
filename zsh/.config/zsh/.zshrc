@@ -56,9 +56,8 @@ export FZF_CTRL_T_OPTS=" \
   --walker-skip .git,node_modules,target \
   --preview 'fzf-preview.sh {}' \
   --bind 'ctrl-/:change-preview-window(down|hidden|)'"
-export FORGIT_FZF_DEFAULT_OPTS="--preview-window=right:75%"
 
-# Git/delta theme — switch based on OS light/dark mode
+# Theme — switch based on OS light/dark mode
 if [[ "$OSTYPE" == "darwin"* ]]; then
     INTERFACE_STYLE=$(
         defaults read -g AppleInterfaceStyle &>/dev/null && echo "Dark" || echo "Light"
@@ -71,7 +70,6 @@ else
 fi
 if [[ "$INTERFACE_STYLE" == "Dark" ]]; then
     export BAT_THEME="tokyonight_night"
-    export DELTA_FEATURES="dark-mode"
     export FZF_DEFAULT_OPTS="$FZF_DEFAULT_OPTS \
         --color=fg:#c0caf5,bg:#1a1b26,hl:#bb9af7 \
         --color=fg+:#c0caf5,bg+:#1a1b26,hl+:#7dcfff \
@@ -79,7 +77,6 @@ if [[ "$INTERFACE_STYLE" == "Dark" ]]; then
         --color=marker:#9ece6a,spinner:#9ece6a,header:#9ece6a"
 else
     export BAT_THEME="rose-pine-dawn"
-    export DELTA_FEATURES="light-mode"
     export FZF_DEFAULT_OPTS="$FZF_DEFAULT_OPTS \
         --color=fg:#797593,bg:#faf4ed,hl:#d7827e \
         --color=fg+:#575279,bg+:#f2e9e1,hl+:#d7827e \
@@ -94,7 +91,7 @@ chpwd() {
 }
 
 diff() {
-  command diff -u "$@" | delta --side-by-side --line-numbers
+  command diff -u "$@" | hunk pager --mode split --line-numbers
 }
 
 # lazygit wrapper to switch themes based on OS light/dark mode
