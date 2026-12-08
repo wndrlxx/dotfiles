@@ -28,6 +28,7 @@ KEYCHAIN_SERVICE = "sketchybar-open-sunsama"
 APP_URL = "https://sunsama.andlee.dev"
 POLL_INTERVAL = 5
 STALE_AFTER = 15
+CONTROLLER_RECHECK_DELAY = 0.5
 READ_ERRORS = (OSError, ValueError, TypeError, OverflowError, subprocess.SubprocessError)
 
 
@@ -154,22 +155,28 @@ class TimerWatcher:
     def controller_active(self):
         try:
             result = subprocess.run(["sketchybar", "--query", "sunsama_timer"],
-                                    check=True, capture_output=True, text=True, timeout=2)
+                                    check=True, capture_output=True, text=True, timeout=5)
             script = json.loads(result.stdout)["scripting"]["script"]
             if not isinstance(script, str):
                 return False
             controller = Path(__file__).resolve()
             return any(Path(argument).resolve() == controller for argument in shlex.split(script)[1:])
-        except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
+        except (OSError, subprocess.TimeoutExpired):
+            # Transient IPC/process stalls (e.g. wake from sleep) should not stop the watcher.
+            return True
+        except (ValueError, KeyError, TypeError, subprocess.CalledProcessError):
             return False
 
     def poll(self):
         while not self.stopped.is_set():
             self.refresh.clear()
-            # Older configs have no --stop hook. Stop when they replace this item.
+            # Older configs have no --stop hook. Stop when they replace this item,
+            # but recheck once so a concurrent reload doesn't look like removal.
             if not self.controller_active():
-                self.stop()
-                return
+                self.stopped.wait(CONTROLLER_RECHECK_DELAY)
+                if self.stopped.is_set() or not self.controller_active():
+                    self.stop()
+                    return
             started = time.monotonic()
             state = read_snapshot()
             self.results.put((state, time.monotonic()))
