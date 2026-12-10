@@ -106,9 +106,12 @@ if not rex.args.snapshot then
     emit()
   end)
   rex.on("session_renamed", function(ctx, event)
+    local session_id = (ctx and ctx.session_id) or (event and event.session and event.session.session_id)
     local label = (event and event.session and event.session.label) or (event and event.label)
-    refresh_session(ctx.session_id, label)
-    emit()
+    if session_id then
+      refresh_session(session_id, label)
+      emit()
+    end
   end)
   rex.on("session_destroyed", function(_, event)
     sessions[event.session_id] = nil

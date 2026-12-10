@@ -166,6 +166,40 @@ def groups(agents):
     }
 
 
+def resolve_rex_app_client(binary, session_id=None, preferred_client_id=None):
+    fallback = preferred_client_id if preferred_client_id and not preferred_client_id.startswith("-") else None
+    result = subprocess.run([binary, "--autostart=false", "--timeout", "3s", "client", "ls", "--json"],
+                            check=False, capture_output=True, text=True)
+    if result.returncode != 0 or not isinstance(result.stdout, str) or not result.stdout.strip():
+        return fallback
+    try:
+        clients = json.loads(result.stdout).get("clients")
+    except (ValueError, AttributeError):
+        return fallback
+    if not isinstance(clients, list):
+        return fallback
+    app_clients = [
+        client for client in clients
+        if isinstance(client, dict)
+        and client.get("connection_state") == "connected"
+        and (client.get("info") or {}).get("kind") == "app"
+        and isinstance(client.get("client_id"), str)
+        and client["client_id"]
+        and not client["client_id"].startswith("-")
+    ]
+    if not app_clients:
+        return fallback
+    if fallback:
+        for client in app_clients:
+            if client["client_id"] == fallback:
+                return fallback
+    if session_id:
+        for client in app_clients:
+            if session_id in (client.get("session_ids") or []):
+                return client["client_id"]
+    return app_clients[0]["client_id"]
+
+
 def focus_agent(rex_executable, session_id, block_id, window_id=None, client_id=None,
                 popup_item=None, sketchybar="sketchybar"):
     if popup_item in {f"agent_state.{state}" for state in STATES}:
@@ -185,8 +219,9 @@ def focus_agent(rex_executable, session_id, block_id, window_id=None, client_id=
     if window_id and not window_id.startswith("-"):
         block_cmd += ["-w", window_id]
     subprocess.run(block_cmd, check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    if client_id and not client_id.startswith("-"):
-        select_cmd = [binary, "--autostart=false", "--timeout", "3s", "do", "-C", client_id,
+    target_client = resolve_rex_app_client(binary, session_id=session_id, preferred_client_id=client_id)
+    if target_client:
+        select_cmd = [binary, "--autostart=false", "--timeout", "3s", "do", "-C", target_client,
                       "session.select", f"session_id={session_id}"]
         if window_id and not window_id.startswith("-"):
             select_cmd.append(f"window_id={window_id}")
