@@ -4,6 +4,7 @@
 import json
 import os
 from pathlib import Path
+import stat
 import subprocess
 import tempfile
 import time
@@ -82,11 +83,19 @@ def sample(previous, interface, received, sent, now):
     return state, "  ".join(labels) or None
 
 
+def cache_directory(base=None):
+    # Private per-user cache; monotonic timestamps also reject stale samples.
+    path = Path(base) if base else Path(tempfile.gettempdir()) / f"sketchybar-network-{os.getuid()}"
+    path.mkdir(mode=0o700, exist_ok=True)
+    info = path.lstat()
+    if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
+        raise ValueError("Unsafe network cache directory")
+    return path
+
+
 def main():
     name = os.environ.get("NAME", "network")
-    # Private per-user cache; monotonic timestamps also reject stale samples.
-    cache = Path(tempfile.gettempdir()) / f"sketchybar-network-{os.getuid()}"
-    cache.mkdir(mode=0o700, exist_ok=True)
+    cache = cache_directory()
     state_path = cache / "state.json"
     previous = None
     try:
