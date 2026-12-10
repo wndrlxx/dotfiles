@@ -1,8 +1,8 @@
 # Open Sunsama task timer
 
-The Open Sunsama timer uses the same renderer as Ellie: a bold amber stopwatch
-and elapsed time on a soft amber pill, with the task title in warm gold. It
-uses the `timer` and `timer.notch` slots and follows the existing clock layout.
+The Open Sunsama timer renders a bold amber stopwatch and elapsed time on a
+soft amber pill, with the task title in warm gold. It uses the `timer` and
+`timer.notch` slots and follows the existing clock layout.
 Clicking it opens https://sunsama.andlee.dev (override with `OPEN_SUNSAMA_APP_URL`).
 Stopping the timer, an unavailable API, or an authentication failure restores
 the hidden timer state and clears the timer styling and click action. Weather
@@ -28,12 +28,9 @@ supported and takes precedence over Keychain.
 The Account Name is only a label: lookup uses the item name, not the account.
 If lookup fails, check that the item is in **login** with the exact name above.
 
-Reload SketchyBar after adding the key. The config automatically selects Open
-Sunsama when the Keychain item or environment key exists; otherwise it keeps
-Ellie. Set `SKETCHYBAR_TIMER_PROVIDER=ellie` or `sunsama` in SketchyBar's environment
-to select explicitly. Only one provider controls the timer area at a time.
-Environment settings must be inherited by the SketchyBar service, or exported
-at the top of `sketchybarrc`; exporting them in an unrelated terminal is insufficient.
+Reload SketchyBar after adding the key. Environment settings must be inherited
+by the SketchyBar service, or exported at the top of `sketchybarrc`; exporting
+them in an unrelated terminal is insufficient.
 
 The controller sends an authenticated GET to
 `https://sunsama-api.andlee.dev/tasks/timer/active` every five seconds, even when
@@ -48,10 +45,9 @@ interval; samples expire after 15 seconds. Requests have a three-second timeout
 and do not follow redirects.
 
 The watcher reuses its process across config reloads, restarts after source changes,
-and exits when SketchyBar exits or the config selects Ellie. Wake and reload
-events request a fresh API sample and redraw. Keychain access must be allowed for
-unattended updates. A manual `--status` check allows 30 seconds to approve the
-initial prompt.
+and exits when SketchyBar exits. Wake and reload events request a fresh API sample
+and redraw. Keychain access must be allowed for unattended updates. A manual
+`--status` check allows 30 seconds to approve the initial prompt.
 
 Inspect the timer without changing the bar:
 
