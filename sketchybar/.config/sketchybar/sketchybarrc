@@ -62,7 +62,7 @@ sketchybar --add item timer.notch e \
 sketchybar --add item clock center \
            --set clock drawing=off label.padding_left=0 label.padding_right=4 update_freq=6 script="$PLUGIN_DIR/clock.sh"
 sketchybar --add item date center \
-           --set date drawing=off label.padding_left=0 label.padding_right=4 update_freq=600 script="$PLUGIN_DIR/date.sh"
+           --set date drawing=off label.padding_left=0 label.padding_right=0 update_freq=600 script="$PLUGIN_DIR/date.sh"
 sketchybar --add item timer center \
            --set timer drawing=off icon.drawing=off label.drawing=off label.padding_right=0
 

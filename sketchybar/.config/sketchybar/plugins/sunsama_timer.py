@@ -145,12 +145,12 @@ def update_bar(result, click_script=""):
                     f"label.color={label_color}", f"label.padding_left={gap}",
                     f"icon.drawing={'on' if result['running'] else 'off'}",
                     f"label.drawing={'on' if result['running'] else 'off'}",
-                    f"padding_left={8 if result['running'] and name == 'timer' else 0}", *style]
+                    "padding_left=0", *style]
     for name in ("clock", "date", "clock.notch", "date.notch"):
         position = "q" if name.endswith(".notch") else ("right" if result["running"] else "center")
         padding = 0
         label_left = 7 if name.endswith(".notch") else 0
-        label_right = 0 if name.endswith(".notch") else 4
+        label_right = 0 if name.endswith(".notch") or (name == "date" and not result["running"]) else 4
         command += ["--set", name, f"position={position}", f"padding_left={padding}",
                     f"label.padding_left={label_left}", f"label.padding_right={label_right}"]
     subprocess.run(command, check=True)
