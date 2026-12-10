@@ -29,7 +29,6 @@ default=(
 sketchybar --default "${default[@]}"
 
 sketchybar --add event aerospace_workspace_change
-sketchybar --add event ellie_app_changed
 sketchybar --add event gemini_usage_updated
 
 # Active workspace indicator
@@ -112,33 +111,12 @@ sketchybar --add item ai_usage.row.0 popup.ai_usage \
            --set ai_usage.row.0 icon.drawing=off label="Loading…" \
                  label.padding_left=12 label.padding_right=12
 
-# Use Open Sunsama when its key is configured; override with
-# SKETCHYBAR_TIMER_PROVIDER=ellie or sunsama in the SketchyBar environment.
-timer_provider="${SKETCHYBAR_TIMER_PROVIDER:-auto}"
-if [ "$timer_provider" = auto ]; then
-  if [ -n "${OPEN_SUNSAMA_API_KEY:-}" ] || /usr/bin/security find-generic-password -s sketchybar-open-sunsama >/dev/null 2>&1; then
-    timer_provider=sunsama
-  else
-    timer_provider=ellie
-  fi
-fi
-if [ "$timer_provider" = sunsama ]; then
+# Render Open Sunsama's active task timer; this controller stays hidden.
 sketchybar --add item sunsama_timer left \
            --set sunsama_timer drawing=off updates=on update_freq=0 \
                  script="python3 -B \"$PLUGIN_DIR/sunsama_timer.py\"" \
            --subscribe sunsama_timer system_woke
 python3 -B "$PLUGIN_DIR/sunsama_timer.py" --watch --bar-pid "$PPID" > /dev/null &
-else
-python3 -B "$PLUGIN_DIR/sunsama_timer.py" --stop
-# Render Ellie's active timer; this controller stays hidden.
-sketchybar --add item ellie_timer left \
-           --set ellie_timer drawing=off updates=on update_freq=0 \
-                 script="python3 -B \"$PLUGIN_DIR/ellie_timer.py\"" \
-           --subscribe ellie_timer system_woke ellie_app_changed
-
-# Native observer enables ticking only while Ellie is open.
-/bin/bash "$PLUGIN_DIR/ellie_watcher.sh" "$PPID" > /dev/null &
-fi
 
 # One idle observer, reused on reload; no recurring status script or agent prompts.
 python3 -B "$PLUGIN_DIR/agent_status.py" --watch \

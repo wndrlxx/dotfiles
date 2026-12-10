@@ -11,7 +11,7 @@ from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "plugins"))
 import sunsama_timer
-from ellie_timer import display
+from sunsama_timer import display, update_bar
 
 
 def response(**changes):
@@ -80,10 +80,11 @@ class SunsamaTimerTests(unittest.TestCase):
                     patch("sys.stderr", new_callable=io.StringIO) as stderr:
                 sunsama_timer.render(display(sunsama_timer.read_snapshot()))
                 self.assertEqual(update.call_args.args[0], {"running": False})
+                self.assertIn("unable to read active timer", stderr.getvalue())
                 self.assertNotIn("secret", stderr.getvalue())
 
     def test_success_uses_shared_style_with_sunsama_click_target(self):
-        with patch("ellie_timer.subprocess.run") as run, \
+        with patch("sunsama_timer.subprocess.run") as run, \
                 patch.dict(os.environ, {"OPEN_SUNSAMA_APP_URL": "https://sunsama.andlee.dev"}):
             sunsama_timer.render(display(sunsama_timer.snapshot(response())))
             command = run.call_args.args[0]
@@ -93,6 +94,39 @@ class SunsamaTimerTests(unittest.TestCase):
             self.assertIn("timer", command)
             self.assertIn("timer.notch", command)
             self.assertNotIn("weather", command)
+            self.assertFalse(any(arg.startswith(("drawing=", "display=")) for arg in command))
+
+    def test_only_non_notched_clock_and_date_move_right_while_timer_runs(self):
+        for running in (True, False):
+            with self.subTest(running=running), patch("sunsama_timer.subprocess.run") as run:
+                update_bar({"running": running, "icon": "⏱", "label": "01:23 Study"})
+                command = run.call_args.args[0]
+                for name in ("clock", "date", "clock.notch", "date.notch"):
+                    offset = command.index(name)
+                    expected = "q" if name.endswith(".notch") else ("right" if running else "center")
+                    self.assertEqual(command[offset + 1], f"position={expected}")
+                    self.assertEqual(command[offset + 2], "padding_left=0")
+                    left = 7 if name.endswith(".notch") else 0
+                    right = 0 if name.endswith(".notch") else 4
+                    self.assertEqual(command[offset + 3], f"label.padding_left={left}")
+                    self.assertEqual(command[offset + 4], f"label.padding_right={right}")
+
+    def test_stop_hides_timer_and_clears_content(self):
+        with patch("sunsama_timer.subprocess.run") as run:
+            update_bar({"running": False})
+        run.assert_called_once()
+        command = run.call_args.args[0]
+        self.assertEqual(command.count("icon="), 2)
+        self.assertEqual(command.count("label="), 2)
+        self.assertEqual(command.count("click_script="), 2)
+        self.assertEqual(command.count("icon.drawing=off"), 2)
+        self.assertEqual(command.count("label.drawing=off"), 2)
+        self.assertEqual(command.count("icon.background.drawing=off"), 2)
+        for name in ("timer", "timer.notch"):
+            offset = command.index(name)
+            end = command.index("--set", offset)
+            self.assertIn("padding_left=0", command[offset:end])
+            self.assertIn("label.padding_left=0", command[offset:end])
 
     def test_seconds_tick_immediately_and_continue_during_slow_api_request(self):
         watcher = sunsama_timer.TimerWatcher(123)

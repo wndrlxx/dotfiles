@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read Open Sunsama's active task timer and render it like Ellie's timer."""
+"""Read Open Sunsama's active task timer and render it in SketchyBar."""
 
 import argparse
 import fcntl
@@ -11,6 +11,7 @@ import re
 import queue
 import shlex
 import signal
+import stat
 import subprocess
 import sys
 import tempfile
@@ -21,7 +22,6 @@ from pathlib import Path
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 sys.dont_write_bytecode = True
-from ellie_timer import cache_directory, display, update_bar
 
 ENDPOINT = "https://sunsama-api.andlee.dev/tasks/timer/active"
 KEYCHAIN_SERVICE = "sketchybar-open-sunsama"
@@ -92,6 +92,68 @@ def read_snapshot(keychain_timeout=5):
     except READ_ERRORS:
         print("Open Sunsama timer: unable to read active timer", file=sys.stderr)
         return {}
+
+
+def cache_directory(provider="sunsama"):
+    cache_dir = Path(tempfile.gettempdir()) / f"sketchybar-{provider}-{os.getuid()}"
+    cache_dir.mkdir(mode=0o700, exist_ok=True)
+    info = cache_dir.lstat()
+    if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
+        raise ValueError("Unsafe cache directory")
+    return cache_dir
+
+
+def display(state, now=None):
+    timer = state.get("timer")
+    if not timer or timer.get("active") is not True:
+        return {"running": False}
+    now = time.time() if now is None else now
+    started = timer.get("last_start_time")
+    if not isinstance(started, str):
+        raise ValueError("Missing timer start time")
+    started_at = datetime.fromisoformat(started.replace("Z", "+00:00")).timestamp()
+    elapsed = max(0, math.floor(now - started_at))
+    seconds = max(0, int(timer.get("time_accumulated", 0)) + elapsed)
+    icon = "⏱"
+    tick = {"running": True, "seconds": seconds, "direction": 1, "symbol": icon,
+            "reference_time": started_at + elapsed, "sampled_at": now}
+    hours, remainder = divmod(seconds, 3600)
+    minutes, seconds = divmod(remainder, 60)
+    clock = f"{hours}:{minutes:02d}:{seconds:02d}" if hours else f"{minutes:02d}:{seconds:02d}"
+    return {"running": True, "icon": icon, "label": f"{clock} {state['title']}", "tick": tick}
+
+
+def update_bar(result, click_script=""):
+    if result["running"]:
+        clock, label = result["label"].split(" ", 1)
+        icon, click = f"{result['icon']} {clock}", click_script
+        style = ["icon.color=0xfffbbf24", "icon.font=Hack Nerd Font:Bold:12.0",
+                 "icon.background.drawing=on", "icon.background.color=0x2efbbf24",
+                 "icon.background.height=20", "icon.background.corner_radius=6",
+                 "icon.padding_left=7", "icon.padding_right=7"]
+    else:
+        icon, label, click = "", "", ""
+        style = ["icon.color=0xffffffff", "icon.font=Hack Nerd Font:12.0",
+                 "icon.background.drawing=off", "icon.padding_left=0", "icon.padding_right=0"]
+    # clock_layout.sh owns drawing and display associations for both timer slots.
+    # Non-notched displays move the clock/date right only while a timer runs.
+    command = ["sketchybar"]
+    for name in ("timer", "timer.notch"):
+        gap = 7 if result["running"] else 0
+        label_color = "0xfff5deb3" if result["running"] else "0xffffffff"
+        command += ["--set", name, f"icon={icon}", f"label={label}", f"click_script={click}",
+                    f"label.color={label_color}", f"label.padding_left={gap}",
+                    f"icon.drawing={'on' if result['running'] else 'off'}",
+                    f"label.drawing={'on' if result['running'] else 'off'}",
+                    f"padding_left={8 if result['running'] and name == 'timer' else 0}", *style]
+    for name in ("clock", "date", "clock.notch", "date.notch"):
+        position = "q" if name.endswith(".notch") else ("right" if result["running"] else "center")
+        padding = 0
+        label_left = 7 if name.endswith(".notch") else 0
+        label_right = 0 if name.endswith(".notch") else 4
+        command += ["--set", name, f"position={position}", f"padding_left={padding}",
+                    f"label.padding_left={label_left}", f"label.padding_right={label_right}"]
+    subprocess.run(command, check=True)
 
 
 def render(result):
@@ -223,8 +285,7 @@ def watch(directory, bar_pid):
     fd = os.open(directory / "watcher.lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
     with os.fdopen(fd, "w") as lock:
         # Reuse an unchanged watcher, or replace one after a source/service change.
-        version = [Path(__file__).stat().st_mtime_ns,
-                   Path(__file__).with_name("ellie_timer.py").stat().st_mtime_ns]
+        version = [Path(__file__).stat().st_mtime_ns]
         deadline = time.monotonic() + 3
         while True:
             try:
