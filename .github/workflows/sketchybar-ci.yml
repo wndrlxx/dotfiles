@@ -1,0 +1,78 @@
+name: SketchyBar CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "sketchybar/**"
+      - ".github/workflows/sketchybar-ci.yml"
+  pull_request:
+    paths:
+      - "sketchybar/**"
+      - ".github/workflows/sketchybar-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sketchybar-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sketchybar:
+    name: Test & Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Python unit tests
+        run: python3 -B -m unittest discover -s sketchybar/.config/sketchybar/tests/unit -v
+
+      - name: Python integration tests
+        run: |
+          for test_file in sketchybar/.config/sketchybar/tests/integration/test_*.py; do
+            name="$(basename "$test_file")"
+            # test_ellie_watcher.py requires macOS + swiftc; skip it on Linux while present.
+            if [ "$name" = "test_ellie_watcher.py" ]; then
+              continue
+            fi
+            python3 -B -m unittest discover -s sketchybar/.config/sketchybar/tests/integration -p "$name" -v
+          done
+
+      - name: Python static check (ruff)
+        uses: astral-sh/ruff-action@v3
+        with:
+          args: "check --select F,E9 sketchybar/.config/sketchybar"
+
+      - name: Shellcheck
+        run: |
+          shellcheck -S warning -e SC2154 \
+            sketchybar/.config/sketchybar/sketchybarrc \
+            sketchybar/.config/sketchybar/plugins/*.sh
+
+      - name: Verify sketchybarrc plugin paths and executable bits
+        run: |
+          python3 -B - <<'PY'
+          import os
+          import re
+          from pathlib import Path
+
+          root = Path("sketchybar/.config/sketchybar")
+          rc = root / "sketchybarrc"
+          plugins = root / "plugins"
+          missing = []
+          for name in sorted(set(re.findall(r'\$PLUGIN_DIR/([A-Za-z0-9_.-]+)', rc.read_text()))):
+              if not (plugins / name).is_file():
+                  missing.append(name)
+          if missing:
+              raise SystemExit(f"Missing plugins referenced in sketchybarrc: {missing}")
+
+          if not os.access(rc, os.X_OK):
+              raise SystemExit(f"Expected executable bit (+x) on: {rc}")
+          print("OK: all referenced plugins exist and sketchybarrc is executable")
+          PY
