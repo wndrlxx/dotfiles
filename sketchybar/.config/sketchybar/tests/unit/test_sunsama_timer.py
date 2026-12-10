@@ -215,6 +215,8 @@ class SunsamaTimerTests(unittest.TestCase):
             with self.subTest(error=error), \
                     patch("sunsama_timer.subprocess.run", side_effect=error):
                 self.assertTrue(watcher.controller_active())
+        with patch("sunsama_timer.subprocess.run", return_value=Mock(stdout="")):
+            self.assertTrue(watcher.controller_active())
 
     def test_brief_controller_absence_during_reload_does_not_stop_watcher(self):
         watcher = sunsama_timer.TimerWatcher(123)
@@ -241,6 +243,40 @@ class SunsamaTimerTests(unittest.TestCase):
         with patch("sunsama_timer.alive", return_value=False), patch.object(watcher, "poll"):
             watcher.run()
         self.assertTrue(watcher.stopped.is_set())
+
+    def test_watcher_clears_visible_timer_on_exit(self):
+        watcher = sunsama_timer.TimerWatcher(123)
+        state = sunsama_timer.snapshot(response())
+        watcher.results.put((state, time.monotonic()))
+        rendered = []
+
+        def fake_render(result):
+            rendered.append(result["running"])
+            if result["running"]:
+                watcher.stop()
+
+        with patch("sunsama_timer.alive", return_value=True), \
+                patch.object(watcher, "poll"), \
+                patch("sunsama_timer.render", side_effect=fake_render):
+            watcher.run()
+        self.assertEqual(rendered, [True, False])
+
+    def test_controller_trigger_restarts_missing_watcher(self):
+        with patch("sys.argv", ["sunsama_timer.py", "--bar-pid", "123"]), \
+                patch("sunsama_timer.cache_directory", return_value=Path("/tmp")), \
+                patch("sunsama_timer.notify", return_value=False), \
+                patch("sunsama_timer.alive", return_value=True), \
+                patch("sunsama_timer.subprocess.Popen") as popen:
+            sunsama_timer.main()
+        popen.assert_called_once()
+        self.assertEqual(popen.call_args.args[0][-3:], ["--watch", "--bar-pid", "123"])
+
+        with patch("sys.argv", ["sunsama_timer.py", "--bar-pid", "123"]), \
+                patch("sunsama_timer.cache_directory", return_value=Path("/tmp")), \
+                patch("sunsama_timer.notify", return_value=True), \
+                patch("sunsama_timer.subprocess.Popen") as popen:
+            sunsama_timer.main()
+        popen.assert_not_called()
 
 
 if __name__ == "__main__":

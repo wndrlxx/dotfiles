@@ -124,7 +124,7 @@ sketchybar --add item ai_usage.row.0 popup.ai_usage \
 # Render Open Sunsama's active task timer; this controller stays hidden.
 sketchybar --add item sunsama_timer left \
            --set sunsama_timer drawing=off updates=on update_freq=0 \
-                 script="python3 -B \"$PLUGIN_DIR/sunsama_timer.py\"" \
+                 script="python3 -B \"$PLUGIN_DIR/sunsama_timer.py\" --bar-pid \"$PPID\"" \
            --subscribe sunsama_timer system_woke
 python3 -B "$PLUGIN_DIR/sunsama_timer.py" --watch --bar-pid "$PPID" > /dev/null &
 
