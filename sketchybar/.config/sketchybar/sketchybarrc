@@ -105,7 +105,7 @@ for state in working waiting done error; do
                    popup.align=right popup.height=22 popup.background.color=0xee20242b \
                    popup.background.corner_radius=6 popup.background.border_width=1 \
                    popup.background.border_color=0xff454b55 \
-             --subscribe "agent_state.$state" mouse.entered mouse.exited mouse.exited.global
+             --subscribe "agent_state.$state" mouse.entered mouse.exited.global mouse.clicked
 done
 
 sketchybar --add item ai_usage.row.0 popup.ai_usage \

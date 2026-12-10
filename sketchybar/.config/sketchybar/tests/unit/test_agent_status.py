@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "plugins"))
-from agent_status import Renderer, groups, receive_rex
+from agent_status import Renderer, focus_agent, format_agent_label, groups, main, receive_rex
 
 
 def agent(pane, state, kind="codex", title="Task"):
@@ -88,6 +88,115 @@ class AgentStatusTests(unittest.TestCase):
             command = run.call_args.args[0]
             offset = command.index("agent_state.done")
             self.assertEqual(command[offset + 1], "drawing=off")
+
+    def test_format_agent_label_prefers_session_repo_and_agent_over_generic_shell(self):
+        self.assertEqual(
+            format_agent_label({
+                "pane_id": "rex:b1/",
+                "agent": "antigravity",
+                "session_label": "build",
+                "cwd": "/workspace/repo/sketchybar",
+                "block_label": "shell",
+                "title": "",
+            }),
+            "build · sketchybar (agy)",
+        )
+        self.assertEqual(
+            format_agent_label({
+                "pane_id": "rex:b2/",
+                "agent": "codex",
+                "session_label": "build",
+                "cwd": "/workspace/repo",
+                "block_label": "shell",
+                "title": "Fix popup",
+            }),
+            "build · repo — Fix popup (codex)",
+        )
+        self.assertEqual(
+            format_agent_label({
+                "pane_id": "rex:b3/",
+                "agent": "pi",
+                "session_label": "repo",
+                "cwd": "/workspace/repo",
+                "block_label": "shell",
+            }),
+            "repo (pi)",
+        )
+        self.assertEqual(
+            format_agent_label({
+                "pane_id": "rex:b4/",
+                "agent": "antigravity",
+                "session_label": "practice",
+                "cwd": str(Path.home()),
+                "block_label": "shell",
+            }),
+            "practice · ~ (agy)",
+        )
+        long_label = format_agent_label({
+            "pane_id": "rex:b5/",
+            "agent": "codex",
+            "session_label": "build",
+            "cwd": "/workspace/repo/sketchybar",
+            "title": "Investigate why Open Sunsama timer disappears after waking from macOS sleep",
+        })
+        self.assertLessEqual(len(long_label), 80)
+        self.assertTrue(long_label.endswith(" (codex)"), long_label)
+
+    def test_popup_rows_include_click_script_when_rex_target_present(self):
+        with patch("agent_status.subprocess.run") as run:
+            renderer = Renderer(rex_executable="/usr/local/bin/rex")
+            renderer.render([{
+                "pane_id": "rex:b1/",
+                "agent": "antigravity",
+                "agent_status": "working",
+                "session_id": "session:1",
+                "session_label": "build",
+                "block_id": "block:1",
+                "window_id": "window:1",
+                "client_id": "client:1",
+                "cwd": "/tmp/sketchybar",
+                "block_label": "shell",
+            }])
+            command = run.call_args.args[0]
+            self.assertIn("label=build · sketchybar (agy)", command)
+            click_args = [arg for arg in command if arg.startswith("click_script=")]
+            self.assertEqual(len(click_args), 1)
+            self.assertIn("--focus", click_args[0])
+            self.assertIn("--session-id session:1", click_args[0])
+            self.assertIn("--block-id block:1", click_args[0])
+            self.assertIn("--window-id window:1", click_args[0])
+            self.assertIn("--client-id client:1", click_args[0])
+            self.assertIn("--popup-item agent_state.working", click_args[0])
+
+    def test_focus_agent_closes_popup_focuses_block_and_activates_rex(self):
+        with patch("agent_status.subprocess.run") as run:
+            focus_agent("/usr/local/bin/rex", "session:1", "block:1",
+                        window_id="window:1", client_id="client:1",
+                        popup_item="agent_state.working", sketchybar="/opt/homebrew/bin/sketchybar")
+            calls = [call.args[0] for call in run.call_args_list]
+            self.assertEqual(calls[0], ["/opt/homebrew/bin/sketchybar", "--set", "agent_state.working", "popup.drawing=off"])
+            self.assertEqual(calls[1], ["/usr/local/bin/rex", "--autostart=false", "--timeout", "3s",
+                                        "window", "focus", "window:1", "-s", "session:1"])
+            self.assertEqual(calls[2], ["/usr/local/bin/rex", "--autostart=false", "--timeout", "3s",
+                                        "block", "focus", "block:1", "-s", "session:1", "-w", "window:1"])
+            self.assertEqual(calls[3], ["/usr/local/bin/rex", "--autostart=false", "--timeout", "3s",
+                                        "do", "-C", "client:1", "session.select",
+                                        "session_id=session:1", "window_id=window:1"])
+            self.assertEqual(calls[4][:2], ["open", "-a"])
+
+    def test_popup_stays_open_on_mouse_exited_and_closes_on_global_exit(self):
+        for sender, expected in (("mouse.entered", "on"), ("mouse.exited.global", "off"), ("mouse.clicked", "toggle")):
+            with patch("agent_status.subprocess.run") as run, \
+                 patch.dict("os.environ", {"NAME": "agent_state.working", "SENDER": sender}, clear=False), \
+                 patch.object(sys, "argv", ["agent_status.py", "--popup"]):
+                main()
+                self.assertEqual(run.call_args.args[0],
+                                 ["sketchybar", "--set", "agent_state.working", f"popup.drawing={expected}"])
+        with patch("agent_status.subprocess.run") as run, \
+             patch.dict("os.environ", {"NAME": "agent_state.working", "SENDER": "mouse.exited"}, clear=False), \
+             patch.object(sys, "argv", ["agent_status.py", "--popup"]):
+            main()
+            run.assert_not_called()
 
 
 if __name__ == "__main__":
