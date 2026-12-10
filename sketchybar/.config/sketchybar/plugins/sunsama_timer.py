@@ -193,14 +193,16 @@ def notify(directory, signum):
     with os.fdopen(fd, "w") as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            return
+            return False
         except BlockingIOError:
             pid = read_owner(directory).get("pid")
             if alive(pid):
                 try:
                     os.kill(pid, signum)
+                    return True
                 except ProcessLookupError:
-                    pass
+                    return False
+            return False
 
 
 class TimerWatcher:
@@ -226,6 +228,9 @@ class TimerWatcher:
         try:
             result = subprocess.run(["sketchybar", "--query", "sunsama_timer"],
                                     check=True, capture_output=True, text=True, timeout=5)
+            if not result.stdout.strip():
+                # Empty IPC output indicates a transient stall rather than item removal.
+                return True
             script = json.loads(result.stdout)["scripting"]["script"]
             if not isinstance(script, str):
                 return False
@@ -285,6 +290,11 @@ class TimerWatcher:
                 self.wake.wait(delay)
         finally:
             self.stop()
+            if last_visible and last_visible[0] and alive(self.bar_pid):
+                try:
+                    render({"running": False})
+                except (OSError, ValueError, KeyError, subprocess.SubprocessError):
+                    pass
 
 
 def watch(directory, bar_pid):
@@ -343,7 +353,13 @@ def main():
             parser.error("--watch requires --bar-pid")
         watch(directory, args.bar_pid)
     else:
-        notify(directory, signal.SIGTERM if args.stop else signal.SIGUSR1)
+        notified = notify(directory, signal.SIGTERM if args.stop else signal.SIGUSR1)
+        if not args.stop and not notified and args.bar_pid is not None and alive(args.bar_pid):
+            subprocess.Popen(
+                [sys.executable, "-B", str(Path(__file__).resolve()), "--watch", "--bar-pid", str(args.bar_pid)],
+                stdout=subprocess.DEVNULL,
+                start_new_session=True,
+            )
 
 
 if __name__ == "__main__":
