@@ -1,7 +1,9 @@
 """Network widget sampling and macOS counter parsing tests."""
 
 import importlib.util
+import os
 from pathlib import Path
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -128,6 +130,22 @@ class NetworkTests(unittest.TestCase):
                 ],
             ):
                 self.assertEqual(network.read_counters(), (interface, 123456, 654321))
+
+    def test_cache_directory_rejects_symlinks_and_loose_permissions(self):
+        with tempfile.TemporaryDirectory() as root:
+            cache = network.cache_directory(Path(root) / "cache")
+            self.assertEqual(cache.stat().st_mode & 0o777, 0o700)
+
+            loose = Path(root) / "loose"
+            loose.mkdir(mode=0o755)
+            os.chmod(loose, 0o755)
+            with self.assertRaises(ValueError):
+                network.cache_directory(loose)
+
+            link = Path(root) / "link"
+            link.symlink_to(cache)
+            with self.assertRaises(ValueError):
+                network.cache_directory(link)
 
 
 if __name__ == "__main__":
