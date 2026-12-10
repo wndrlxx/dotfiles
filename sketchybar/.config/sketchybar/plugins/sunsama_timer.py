@@ -86,11 +86,19 @@ def current_snapshot(keychain_timeout=5):
     return snapshot(payload)
 
 
+_read_failed = False
+
+
 def read_snapshot(keychain_timeout=5):
+    global _read_failed
     try:
-        return current_snapshot(keychain_timeout)
+        state = current_snapshot(keychain_timeout)
+        _read_failed = False
+        return state
     except READ_ERRORS:
-        print("Open Sunsama timer: unable to read active timer", file=sys.stderr)
+        if not _read_failed:
+            print("Open Sunsama timer: unable to read active timer", file=sys.stderr)
+            _read_failed = True
         return {}
 
 

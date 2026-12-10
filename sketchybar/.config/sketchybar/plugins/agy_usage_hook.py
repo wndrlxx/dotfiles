@@ -6,43 +6,18 @@ import json
 import os
 from pathlib import Path
 import shutil
-import stat
 import subprocess
 import sys
-import tempfile
 import time
+
+sys.dont_write_bytecode = True
+_PLUGINS_DIR = str(Path(__file__).resolve().parent)
+if _PLUGINS_DIR not in sys.path:
+    sys.path.insert(0, _PLUGINS_DIR)
+from ai_usage import cache_directory, read_json_safe, write_json_atomic
 
 TRIGGER_EVENT = "gemini_usage_updated"
 MIN_TRIGGER_INTERVAL = 60.0
-
-
-def cache_directory(base=None):
-    path = Path(base) if base else Path(tempfile.gettempdir()) / f"sketchybar-ai-usage-{os.getuid()}"
-    path.mkdir(mode=0o700, exist_ok=True)
-    info = path.lstat()
-    if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
-        raise ValueError("Unsafe AI usage cache directory")
-    return path
-
-
-def write_json_atomic(path, payload):
-    path = Path(path)
-    fd, tmp_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            json.dump(payload, handle)
-        os.replace(tmp_name, path)
-    except BaseException:
-        Path(tmp_name).unlink(missing_ok=True)
-        raise
-
-
-def read_json_safe(path):
-    try:
-        data = json.loads(Path(path).read_text(encoding="utf-8"))
-        return data if isinstance(data, dict) else None
-    except (OSError, ValueError):
-        return None
 
 
 def extract_snapshot(payload, now=None):

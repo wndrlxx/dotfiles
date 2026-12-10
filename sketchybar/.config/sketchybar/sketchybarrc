@@ -68,7 +68,7 @@ sketchybar --add item timer center \
 
 # Refresh display associations after monitor changes, including lid open/close.
 sketchybar --add item clock_layout left \
-           --set clock_layout drawing=off updates=on update_freq=10 \
+           --set clock_layout drawing=off updates=on update_freq=0 \
                  script="/bin/bash \"$PLUGIN_DIR/clock_layout.sh\"" \
            --subscribe clock_layout display_change system_woke
 

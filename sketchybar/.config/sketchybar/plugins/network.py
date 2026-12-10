@@ -100,9 +100,14 @@ def main():
         state, label = sample(previous, interface, received, sent, time.monotonic())
     except (OSError, subprocess.SubprocessError, StopIteration, ValueError, KeyError, TypeError):
         state, label = {}, None
-    temporary = state_path.with_suffix(".tmp")
-    temporary.write_text(json.dumps(state))
-    temporary.replace(state_path)
+    fd, tmp_name = tempfile.mkstemp(prefix=".state.", suffix=".tmp", dir=cache)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            json.dump(state, handle)
+        os.replace(tmp_name, state_path)
+    except BaseException:
+        Path(tmp_name).unlink(missing_ok=True)
+        raise
     properties = [f"drawing={'on' if label else 'off'}"]
     if label:
         properties.append(f"label={label}")
