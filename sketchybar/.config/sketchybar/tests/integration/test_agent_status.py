@@ -104,6 +104,20 @@ while path.exists():
             wait_for(lambda: len(calls()) > before, "Reload not rendered")
             owner = json.loads((root / "cache/watcher.json").read_text())
             assert owner["pid"] == observer.pid, "Duplicate observer on reload"
+            owner["version"] = [0, 0]
+            (root / "cache/watcher.json").write_text(json.dumps(owner))
+            replacement = subprocess.Popen(command)
+            try:
+                wait_for(lambda: json.loads((root / "cache/watcher.json").read_text())["pid"] == replacement.pid,
+                         "Source change did not replace the observer")
+                observer.wait(timeout=5)
+                assert observer.returncode == 0
+                observer = replacement
+            except BaseException:
+                if replacement.poll() is None:
+                    replacement.terminate()
+                    replacement.wait(timeout=5)
+                raise
             bar.terminate()
             bar.wait(timeout=5)
             observer.wait(timeout=5)

@@ -11,9 +11,13 @@ sessions on the local Rex server. The counts appear alongside the AI usage bars.
 | Pink/red `! Error: N` (`#F7768E`) | `error` |
 | Hidden | `idle` or no matching records |
 
-Hover an indicator to see the agents' titles.
-Rex determines when a completion is considered seen. The popup reads the current
-status without changing focus or completion state.
+Hover an indicator (or click it to toggle) to see each agent's Rex session,
+working directory, optional task title, and tool (e.g. `build · sketchybar (agy)`
+or `build · dotfiles — Fix popup (codex)`). Generic pane labels like `shell` are
+ignored. Hovering reads the current status without changing focus or completion
+state; clicking a row in the popup focuses that Rex session, window, and pane
+and brings Rex to the front. Enable **Rex → Settings → General → Remote Control**
+so clicking a row can switch sessions and windows in Rex.app.
 
 A Rex CLI subprocess reads program status records and follows status and
 topology events. Rex counts records reported as `codex`, `pi`, or `antigravity`
