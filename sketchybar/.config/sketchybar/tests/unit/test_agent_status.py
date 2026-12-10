@@ -169,9 +169,19 @@ class AgentStatusTests(unittest.TestCase):
             self.assertIn("--popup-item agent_state.working", click_args[0])
 
     def test_focus_agent_closes_popup_focuses_block_and_activates_rex(self):
-        with patch("agent_status.subprocess.run") as run:
+        client_ls = json.dumps({
+            "clients": [
+                {"client_id": "client:cli", "connection_state": "connected", "info": {"kind": "cli"}},
+                {"client_id": "client:app", "connection_state": "connected", "info": {"kind": "app"},
+                 "session_ids": ["session:1"]},
+            ]
+        })
+        def fake_run(cmd, **kwargs):
+            result = unittest.mock.Mock(returncode=0, stdout=client_ls if cmd[4:6] == ["client", "ls"] else "")
+            return result
+        with patch("agent_status.subprocess.run", side_effect=fake_run) as run:
             focus_agent("/usr/local/bin/rex", "session:1", "block:1",
-                        window_id="window:1", client_id="client:1",
+                        window_id="window:1", client_id="client:stale",
                         popup_item="agent_state.working", sketchybar="/opt/homebrew/bin/sketchybar")
             calls = [call.args[0] for call in run.call_args_list]
             self.assertEqual(calls[0], ["/opt/homebrew/bin/sketchybar", "--set", "agent_state.working", "popup.drawing=off"])
@@ -180,9 +190,11 @@ class AgentStatusTests(unittest.TestCase):
             self.assertEqual(calls[2], ["/usr/local/bin/rex", "--autostart=false", "--timeout", "3s",
                                         "block", "focus", "block:1", "-s", "session:1", "-w", "window:1"])
             self.assertEqual(calls[3], ["/usr/local/bin/rex", "--autostart=false", "--timeout", "3s",
-                                        "do", "-C", "client:1", "session.select",
+                                        "client", "ls", "--json"])
+            self.assertEqual(calls[4], ["/usr/local/bin/rex", "--autostart=false", "--timeout", "3s",
+                                        "do", "-C", "client:app", "session.select",
                                         "session_id=session:1", "window_id=window:1"])
-            self.assertEqual(calls[4][:2], ["open", "-a"])
+            self.assertEqual(calls[5][:2], ["open", "-a"])
 
     def test_popup_stays_open_on_mouse_exited_and_closes_on_global_exit(self):
         for sender, expected in (("mouse.entered", "on"), ("mouse.exited.global", "off"), ("mouse.clicked", "toggle")):
