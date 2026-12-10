@@ -95,6 +95,10 @@ class SunsamaTimerTests(unittest.TestCase):
             self.assertIn("timer.notch", command)
             self.assertNotIn("weather", command)
             self.assertFalse(any(arg.startswith(("drawing=", "display=")) for arg in command))
+            for name in ("timer", "timer.notch"):
+                offset = command.index(name)
+                end = command.index("--set", offset)
+                self.assertIn("padding_left=0", command[offset:end])
 
     def test_only_non_notched_clock_and_date_move_right_while_timer_runs(self):
         for running in (True, False):
@@ -107,7 +111,7 @@ class SunsamaTimerTests(unittest.TestCase):
                     self.assertEqual(command[offset + 1], f"position={expected}")
                     self.assertEqual(command[offset + 2], "padding_left=0")
                     left = 7 if name.endswith(".notch") else 0
-                    right = 0 if name.endswith(".notch") else 4
+                    right = 0 if name.endswith(".notch") or (name == "date" and not running) else 4
                     self.assertEqual(command[offset + 3], f"label.padding_left={left}")
                     self.assertEqual(command[offset + 4], f"label.padding_right={right}")
 
