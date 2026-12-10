@@ -74,13 +74,27 @@ class SunsamaTimerTests(unittest.TestCase):
 
     def test_fetch_or_keychain_failure_hides_timer_without_exposing_secrets(self):
         for error in (OSError("secret"), ValueError("secret"), subprocess.TimeoutExpired("security", 5)):
+            sunsama_timer._read_failed = False
             with self.subTest(error=error), \
                     patch("sunsama_timer.current_snapshot", side_effect=error), \
                     patch("sunsama_timer.update_bar") as update, \
                     patch("sys.stderr", new_callable=io.StringIO) as stderr:
                 sunsama_timer.render(display(sunsama_timer.read_snapshot()))
                 self.assertEqual(update.call_args.args[0], {"running": False})
+                self.assertIn("unable to read active timer", stderr.getvalue())
                 self.assertNotIn("secret", stderr.getvalue())
+
+    def test_repeated_read_failures_log_once_per_outage(self):
+        sunsama_timer._read_failed = False
+        with patch("sunsama_timer.current_snapshot", side_effect=[OSError("down"), OSError("still down"),
+                                                                  {}, OSError("down again")]), \
+                patch("sys.stderr", new_callable=io.StringIO) as stderr:
+            for _ in range(4):
+                sunsama_timer.read_snapshot()
+        self.assertEqual(stderr.getvalue().splitlines(), [
+            "Open Sunsama timer: unable to read active timer",
+            "Open Sunsama timer: unable to read active timer",
+        ])
 
     def test_success_uses_shared_style_with_sunsama_click_target(self):
         with patch("ellie_timer.subprocess.run") as run, \
